@@ -1,15 +1,22 @@
 # Filming an app's real UI in Remotion
 
 Read this when the piece should show a React app's interface as it really is, or when its
-picture is stored output of the subject's own engine. On this route the workflow in `SKILL.md`
-changes in these places, and holds as written everywhere else:
+picture is stored output of the subject's own engine. Both are Remotion routes: the step changes
+below and § Render serve both; § Set up the film project, § Drive the UI and § Frame purity are
+the real-UI route's. The workflow in `SKILL.md` changes in these places and holds as written
+everywhere else:
 
-- Step 3 is § Set up the film project through § Camera below.
-- Step 4: a scene author owns one scene file of the composition, and checks its stills with
-  `remotion still` (§ Render). The score follows the same rules, synthesized to a WAV.
+- Step 2: the motion rules hold with the film's own helpers in place of the canvas engine's
+  (`k.env` is an envelope on the score's beats; `SEAMS` are hand-overs the composition draws).
+- Step 3 is this file, through § Camera.
+- Step 4: a proof segment is `remotion render` with `--frames=<a>-<b>` on the film's own
+  timeline. A scene author owns one scene file of the composition and checks its stills with
+  `remotion still` (§ Render). A music author writes a script that synthesizes the score to a
+  WAV from the same event list, then measures that WAV's peak and per-bar RMS as step 4 says.
 - Step 5's draft is the wrapper script at half scale (§ Render).
 - Step 6 runs `node <skill-root>/assets/judder.mjs draft.mp4 --bpm <tempo>`; its fixes use the
-  film's own means (Remotion has no `--blur`), and live playback is Remotion Studio.
+  film's own means (`--blur` is the canvas engine's flag, not Remotion's), and live playback
+  is Remotion Studio.
 - Step 7 renders through the wrapper script, then makes the share copy as written.
 
 ## Choose the engine
@@ -28,7 +35,7 @@ client.
 
 With stored data, export from the subject's own code once (its real simulation, at a recorded
 source revision), store the result with its parameters and hashes, and let the composition
-interpolate and light it. The rest of this file is the real-UI route.
+interpolate and light it.
 
 ## Set up the film project
 
@@ -80,7 +87,9 @@ making a rendered frame differ from a still of the same frame.
 4. **Layout.** An app that lays out from a measurement (`ResizeObserver`) settles a render
    late: hold each frame a few animation frames with `delayRender`/`continueRender`, reset the
    scroll of every box above the film, then paint and release.
-5. **Resources.** A frame waits until every image it draws is decoded.
+5. **Resources.** Decode, then paint, then release: a painter waits for its image to decode,
+   and the frame is released only after the paint. Releasing before the decode gave a black
+   tile in the trial.
 
 Done when a range rendered as an image sequence in parallel matches fresh single stills of the
 same frames (`magick compare -metric RMSE`). In the trial the largest channel difference was
@@ -95,21 +104,24 @@ same frames (`magick compare -metric RMSE`). In the trial the largest channel di
   through the renderer's `onBrowserLog`), and record them; never guess a box.
 - Layers that follow the world on screen (connecting lines, labels on an element) project
   through the same camera function.
-- The trial's draft shimmered on a macro shot and on a slow drift: text and 1 px borders seemed to
-  move a few pixels each frame. The cause is unmeasured; the likeliest is re-rasterizing at a
-  new fractional scale every frame. Look at consecutive frames of every slow move at full
+- The trial's viewer marked flickering edges around a box on a macro shot, and elements moving
+  a few pixels each frame on a slow drift. The cause is unmeasured; the likeliest is that
+  re-rasterizing at a new fractional scale every frame moves text and thin borders between
+  pixel rows. Look at consecutive frames of every slow move at full
   resolution before delivery, and measure a fix (rendering at twice the size and scaling down,
   or snapping scale and position) before relying on it.
 
 ## Render
 
-- `remotion still <bundle> <composition> <out.png> --frame=<n>` for a still;
-  `remotion render <bundle> <composition> <out.mp4>` with `--frames=<a>-<b>` for a range and
-  `--scale=0.5` for a half-size draft. Bundle once with `remotion bundle`; a bundle directory per
-  parallel stage keeps them apart.
-- One wrapper script bundles, renders and muxes: the score is synthesized beforehand to a WAV
-  at −14 LUFS, and ffmpeg copies the video stream and adds the audio, trimmed to a rendered
-  `--frames` range.
+- Bundle once: `remotion bundle src/index.ts --out-dir out/bundle`, then copy the app's static
+  files that it requests from the site root into `out/bundle/` after each bundle; a
+  bundle folder per parallel stage keeps them apart. Then
+  `remotion still out/bundle <composition> out/stills/<n>.png --frame=<n>` for a still, and
+  `remotion render out/bundle <composition> out/video.mp4` with `--frames=<a>-<b>` for a range
+  and `--scale=0.5` for a half-size draft.
+- One wrapper script, `render.sh <out.mp4> [render flags]`, bundles, renders to a temporary
+  video and muxes: the score is synthesized beforehand to a WAV at −14 LUFS, and ffmpeg copies
+  the video stream and adds the audio, trimmed to the rendered `--frames` range.
 - The trial rendered on the CPU through Chromium's software GL
   (`Config.setChromiumOpenGlRenderer('swangle')`), JPEG frames at quality 95, with up to four app
   instances mounted, on a desktop busy with other work. Full HD: two 400-frame segments took
