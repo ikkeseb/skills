@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
@@ -12,13 +12,22 @@ const file = args.find(a => !a.startsWith('--') && /\.(mp4|mov|webm)$/.test(a));
 const bar = 240 / parseFloat(opt('bpm', '120'));
 const factor = parseFloat(opt('factor', '6')), floor = parseFloat(opt('floor', '4'));
 
-const fps = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate',
-  '-of', 'csv=p=0', file]).toString().trim().split('/').reduce((a, b) => a / b);
-const log = join(mkdtempSync(join(tmpdir(), 'judder-')), 'diff.txt');
-execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf',
-  `scale=480:-1,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=${log}`,
-  '-f', 'null', '-']);
-const d = [...readFileSync(log, 'utf8').matchAll(/YAVG=([\d.]+(?:e[-+]?\d+)?)/g)].map(m => +m[1]);
+// The frame rate from ffprobe's JSON: its csv output adds an empty field when the stream carries
+// side data (browser-captured frames bring an ICC profile), and "60/1," parsed as NaN.
+// avg_frame_rate stands in when r_frame_rate is not a usable rate.
+const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0',
+  '-show_entries', 'stream=r_frame_rate,avg_frame_rate', '-of', 'json', file]).toString());
+const rate = s => { const m = /^(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/.exec(s ?? ''); return m ? m[1] / (m[2] ?? 1) : NaN; };
+const stream = probe.streams?.[0] ?? {};
+const fps = [stream.r_frame_rate, stream.avg_frame_rate].map(rate).find(r => Number.isFinite(r) && r > 0);
+if (!fps) { console.error(`judder: no frame rate in ${file} (ffprobe: ${JSON.stringify(stream)})`); process.exit(1); }
+// ffmpeg runs in a fresh folder and writes the log by a bare name: a full path in the filter
+// argument would need escaping (a Windows drive colon splits filter options).
+const work = mkdtempSync(join(tmpdir(), 'judder-'));
+execFileSync('ffmpeg', ['-loglevel', 'error', '-i', resolve(file), '-vf',
+  'scale=480:-1,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=diff.txt',
+  '-f', 'null', '-'], { cwd: work });
+const d = [...readFileSync(join(work, 'diff.txt'), 'utf8').matchAll(/YAVG=([\d.]+(?:e[-+]?\d+)?)/g)].map(m => +m[1]);
 const med = [...d].sort((a, b) => a - b)[d.length >> 1];
 const limit = Math.max(floor, factor * med);
 

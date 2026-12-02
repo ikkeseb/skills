@@ -4,6 +4,20 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.66.0 — 2026-12-02
+
+motion-design gains a second route beside the canvas engine: filming a React
+app's real interface in Remotion, or composing stored output of the subject's
+own engine there. A new reference says when to pick which, how to set up the
+film project, drive the app's components from a scripted state, make every
+frame render the same, measure the camera from the DOM and render on the CPU,
+with measured render times and where the field trial fell short. `judder.mjs`
+reads the frame rate from ffprobe's JSON: csv output gained an empty field on
+streams with side data, such as browser-captured frames with an ICC profile,
+and every reported time came out as NaN. Its ffmpeg log is written by a bare
+name in a fresh folder instead of a full path in the filter argument. A new
+offline test covers both, and runs a real clip where ffmpeg is installed.
+
 ## 0.65.14 — 2026-11-25
 
 drawio's renderer finds Playwright under pnpm v11 and later, whose global root
