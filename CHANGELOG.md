@@ -14,9 +14,10 @@ frame render the same, measure the camera from the DOM and render on the CPU,
 with measured render times and where the field trial fell short. `judder.mjs`
 reads the frame rate from ffprobe's JSON: csv output gained an empty field on
 streams with side data, such as browser-captured frames with an ICC profile,
-and every reported time came out as NaN. Its ffmpeg log is written by a bare
-name in a fresh folder instead of a full path in the filter argument. A new
-offline test covers both, and runs a real clip where ffmpeg is installed.
+and every reported time came out as NaN. It also measures the same video
+stream it probes, and a clip of one frame ends with a note instead of a crash.
+A new offline test covers the rate, and runs a real clip where ffmpeg is
+installed.
 
 ## 0.65.14 — 2026-11-25
 

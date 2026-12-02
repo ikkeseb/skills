@@ -73,8 +73,8 @@ and score rules.
 
 ## 3. Build the engine
 
-On the Remotion route, `references/remotion.md` replaces this step and the render commands in
-steps 4 and 7. The engine needs Node, Playwright (`playwright` or `playwright-core`, or `PW_MODULE`) for
+On the Remotion route, `references/remotion.md` replaces this step and says what changes in
+the steps after it. The engine needs Node, Playwright (`playwright` or `playwright-core`, or `PW_MODULE`) for
 `still.mjs` and `render.mjs`, and `ffmpeg` and `ffprobe` on PATH for the steps below.
 Resolve `<skill-root>` from this `SKILL.md`; never assume the session working directory. Copy
 the files in `<skill-root>/assets/` into the reel's folder (scratch space, not a project's

@@ -31,7 +31,7 @@ try {
   if (!hasFfmpeg) console.log('SKIP: motion judder real-clip (ffmpeg or ffprobe not on PATH)');
   else check('real-clip', () => {
     const made = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=30:duration=1',
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', 'real.mp4'], { cwd: workspace, encoding: 'utf8' });
+      '-c:v', 'mpeg4', 'real.mp4'], { cwd: workspace, encoding: 'utf8' });
     assert.equal(made.status, 0, made.stderr);
     const r = run([], 'real.mp4');
     assert.equal(r.status, 0, r.stderr);

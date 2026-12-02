@@ -1,23 +1,30 @@
 # Filming an app's real UI in Remotion
 
 Read this when the piece should show a React app's interface as it really is, or when its
-picture is stored data from the subject's own engine. It replaces step 3 of `SKILL.md` and the
-render commands in steps 4 and 7; the other steps hold as written, with the film's own
-equivalent wherever they name a canvas helper or flag (`k.env`, `SEAMS`, `--blur`, live
-playback in `index.html`, which is Remotion Studio here). `judder.mjs` reads any mp4.
+picture is stored output of the subject's own engine. On this route the workflow in `SKILL.md`
+changes in these places, and holds as written everywhere else:
+
+- Step 3 is § Set up the film project through § Camera below.
+- Step 4: a scene author owns one scene file of the composition, and checks its stills with
+  `remotion still` (§ Render). The score follows the same rules, synthesized to a WAV.
+- Step 5's draft is the wrapper script at half scale (§ Render).
+- Step 6 runs `node <skill-root>/assets/judder.mjs draft.mp4 --bpm <tempo>`; its fixes use the
+  film's own means (Remotion has no `--blur`), and live playback is Remotion Studio.
+- Step 7 renders through the wrapper script, then makes the share copy as written.
 
 ## Choose the engine
 
 | | Canvas engine (`assets/`) | Remotion with stored data | Remotion with the real React UI |
 |---|---|---|---|
 | What is in the picture | everything drawn for the piece | the subject's own engine output, saved once | the app's own components, CSS and fonts |
-| Same frame every render | from the start | from the start: the data is stored | only after the work under § Frame purity |
+| Same frame every render | when every scene is a pure function of `t` | when the composition is a pure function of the frame and the stored data | only after § Frame purity |
 | Camera targets | computed | computed | measured from the DOM |
 | Fits | stings, logo marks, abstract ideas, a look made for the piece | a simulation, a dataset, a generative system | a product with a React UI |
 
 Never redraw an app's UI as a lookalike on canvas: film the real one, or show no UI. For an
-interface not built in React the route is untried: say so and pick with the user. Remotion is
-source-available; check its licence terms before using it for an employer or a client.
+interface not built in React the route is untried: say so and pick with the user. Remotion's
+licence is its own, not an open-source one: read its terms before using it for an employer or a
+client.
 
 With stored data, export from the subject's own code once (its real simulation, at a recorded
 source revision), store the result with its parameters and hashes, and let the composition
@@ -29,7 +36,8 @@ interpolate and light it. The rest of this file is the real-UI route.
   source at a pinned commit into `vendor/` (`git archive`), leaving its checkout untouched, and
   record the pin so a rebuild films the same app.
 - TypeScript with the app's own strictness flags, and the app's font packages at the same
-  versions.
+  versions. Static files the app requests by absolute URL (images, wallpapers) go where the
+  bundle serves them from its root.
 - Close the bundler gap: Remotion bundles with webpack. For a Vite app, a `DefinePlugin` covers
   `import.meta.env.*` and Vite globals, and `?raw` imports become `asset/source`.
 - Import stylesheets in the order the app's entry file does; a different cascade is a different
@@ -37,9 +45,9 @@ interpolate and light it. The rest of this file is the real-UI route.
 - When an app instance sits in a box smaller than the frame (several desktops, a window on a
   set), rewrite `vw`, `vh`, `dvh` and `vmax` in the app's CSS to a per-box custom property with a
   webpack pre-loader. css-loader requests `@import`ed sheets past pre-loaders, so the loader
-  inlines relative `@import`s itself; check the bundle has no viewport unit left. Give the box
-  `contain: layout paint` (it becomes the containing block for what the app fixes) and
-  `overflow: clip`.
+  inlines relative `@import`s itself; check that the app's CSS in the bundle has no viewport unit
+  left. Give the box `contain: layout paint` (it becomes the containing block for what the app
+  fixes) and `overflow: clip`.
 
 Done when a still of a test composition shows the app's screen as the app draws it, checked
 against a screenshot of the running app.
@@ -49,72 +57,81 @@ against a screenshot of the running app.
 Render the app's components with the props its own top level gives them. Script the timeline as
 a pure function from the frame to the app's state, and turn that state into props with the
 app's own view functions (selectors, view models) wherever they exist. Hand-written fixtures are
-the fallback: in the field trial below, every state bug (a group named after the conversation,
-guests showing the host's call time) came from fixtures written by hand. Where fixtures stay,
-a reader checks each against the app's view code before the scenes fan out.
+the fallback: both state bugs the field trial's review found (a group named after the
+conversation, guests showing the host's call time) came from fixtures written by hand. Where
+fixtures stay, a reader checks each against the app's view code before the scenes fan out.
 
 Handlers are no-ops; nothing in a film presses anything. A live stream (camera, shared screen)
 has no source: paint a still or rendered picture onto a canvas laid over the empty `<video>`
-after layout, at the element's true on-screen pixel ratio so it stays sharp under zoom, and hold
-the frame until that picture is decoded.
+after layout, at the element's true on-screen pixel ratio so it stays sharp under zoom.
 
 ## Frame purity
 
-Each of these made two renders of the same frame differ in the trial:
+The trial needed each of these; a held-back timer and a late image decode were each caught
+making a rendered frame differ from a still of the same frame.
 
-1. **Clock.** Replace `Date.now()` and the no-argument `new Date()` with film time. Hold every
-   timeout and interval (accept it, never run it), so each frame shows the state the app mounts
-   in; an idle timer otherwise fires in slow frames and not in fast ones.
+1. **Clock.** Replace `Date.now()` and the no-argument `new Date()` with film time. Hold the
+   app's timeouts and intervals (accept them, never run them; the trial held those between
+   1 ms and 30 s), so each frame shows the state the app mounts in: an idle timer otherwise
+   fires in slow frames and not in fast ones.
 2. **State.** Remount the app per frame (`key={frame}`), so nothing carries between frames.
 3. **Motion.** Turn the app's own transitions and animations off in a film stylesheet, hide
    carets and disable pointer events; all motion comes from the film.
 4. **Layout.** An app that lays out from a measurement (`ResizeObserver`) settles a render
    late: hold each frame a few animation frames with `delayRender`/`continueRender`, reset the
    scroll of every box above the film, then paint and release.
-5. **Resources.** A frame waits for every image and font it draws.
+5. **Resources.** A frame waits until every image it draws is decoded.
 
 Done when a range rendered as an image sequence in parallel matches fresh single stills of the
-same frames (`magick compare -metric RMSE`): a channel difference of a couple of 255ths is raster
-noise; a whole element differing is a leak.
+same frames (`magick compare -metric RMSE`). In the trial the largest channel difference was
+2/255, raster noise; a whole element differing is a leak.
 
 ## Camera
 
 - One 2D transform on the world, without `will-change`, so Chromium rasterizes the DOM at its
-  final scale every frame and text stays crisp at any zoom.
+  final scale every frame and text stays crisp under zoom (checked at 1.2× to 3.1× in the
+  trial).
 - Measure targets from the DOM in a measuring composition (`getBoundingClientRect`, read back
   through the renderer's `onBrowserLog`), and record them; never guess a box.
-- Screen-space layers (copy, connecting lines) project through the same camera function.
-- Slow moves shimmer: re-rasterizing at a new fractional scale each frame makes text and 1 px
-  borders hop between pixel rows. The trial's draft showed it on a slow macro and on a near-still
-  hold; the cause and the fix are not yet measured. Look at consecutive frames of every slow move
-  and hold at full resolution before delivery, and hold a shot still rather than drift it below
-  about a pixel per frame until a fix is measured.
+- Layers that follow the world on screen (connecting lines, labels on an element) project
+  through the same camera function.
+- The trial's draft shimmered on a macro shot and on a slow drift: text and 1 px borders seemed to
+  move a few pixels each frame. The cause is unmeasured; the likeliest is re-rasterizing at a
+  new fractional scale every frame. Look at consecutive frames of every slow move at full
+  resolution before delivery, and measure a fix (rendering at twice the size and scaling down,
+  or snapping scale and position) before relying on it.
 
 ## Render
 
-- CPU only: Chromium's software GL (`Config.setChromiumOpenGlRenderer('swangle')`), JPEG frames
-  at quality 95.
-- Measured in the trial (up to four app instances mounted, a desktop busy with other work):
-  about 1.1 s per 1920×1080 frame at concurrency 4, CPU-bound (8 was no faster), and about 0.5 s
-  at `--scale=0.5`. A 27 s film at 60 fps took 13 min at half scale; full HD comes to about
-  30 min by the same rate.
+- `remotion still <bundle> <composition> <out.png> --frame=<n>` for a still;
+  `remotion render <bundle> <composition> <out.mp4>` with `--frames=<a>-<b>` for a range and
+  `--scale=0.5` for a half-size draft. Bundle once with `remotion bundle`; a bundle directory per
+  parallel stage keeps them apart.
+- One wrapper script bundles, renders and muxes: the score is synthesized beforehand to a WAV
+  at −14 LUFS, and ffmpeg copies the video stream and adds the audio, trimmed to a rendered
+  `--frames` range.
+- The trial rendered on the CPU through Chromium's software GL
+  (`Config.setChromiumOpenGlRenderer('swangle')`), JPEG frames at quality 95, with up to four app
+  instances mounted, on a desktop busy with other work. Full HD: two 400-frame segments took
+  426 s and 467 s at concurrency 4, about 1.1 s per frame; 8 tabs were no faster on a 60-frame
+  segment. The whole 1600-frame film at `--scale=0.5`: 801 s and 684 s in two runs at
+  concurrency 3. A full-HD film of that length comes to about 30 min by the segment rate, not
+  measured whole. No comparable times exist for the canvas engine or the stored-data route.
   Draft at half scale; render full resolution once the user approves the draft.
-- One wrapper script bundles, renders and muxes: synthesize the score to a WAV at −14 LUFS
-  beforehand, then copy the video stream and add the audio with ffmpeg, trimming the score to a
-  rendered `--frames` range. A bundle directory per parallel stage keeps them apart.
 
 ## The field trial, and where it fell short
 
 The worked trial is a 26.7 s, 60 fps film of a peer-to-peer chat and calling app: four desktops
 running the real app, a message sent between two of them, a group call building on one, a push
 into the call's window at the peak and an end card. No UI element was redrawn. The draft was
-judged a fair internal demo that needs more work to serve as a promo: treat it as the proof of the route, not the
-bar. Where it fell short:
+judged a fair internal demo that needs more work to serve as a promo: treat it as the proof of
+the route, not the bar. Where it fell short:
 
-- shimmer on slow moves and holds (§ Camera), the first thing its viewer marked;
-- its flattest four seconds hold a whole desktop still, because any slow push crops text at the
-  frame's edge: compose those shots around a window sized for the move, not a full desktop;
+- shimmer on slow moves (§ Camera), the first thing its viewer marked;
+- its flattest four seconds barely move: in that full-desktop framing a slow push past about
+  1.2× cropped text at the frame's edge, so the shot only drifts. Compose such shots around a
+  window sized for the move;
 - state bugs from hand-written fixtures (§ Drive the UI);
 - reviewed only at half resolution, and its shared screen was one still image.
 
-Most of the trial's time went to frame purity and state truth, not to Remotion itself.
+Most of its time went to making the app show the right state, not to Remotion itself.
