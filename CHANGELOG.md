@@ -4,6 +4,13 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.66.1 — 2026-12-04
+
+html-brief: a row without a state no longer squeezes its sentence into the
+narrow state column. The sentence now takes the state's place and the rest of
+the line, on a phone the full width. Measured in a headless browser at 1440:
+the sentence's column went from 192 px (nine lines) to 703 px (three).
+
 ## 0.66.0 — 2026-12-02
 
 motion-design gains a second route beside the canvas engine: filming a React

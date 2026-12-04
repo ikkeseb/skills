@@ -188,6 +188,8 @@ pre.cmd.has-copy { padding-right: 5.5rem; }
 .rows .name { font-weight: 600; color: var(--ink); min-width: 0; }
 .rows .st { align-self: start; line-height: 1.6; }
 .rows p { margin: 0; color: var(--ink-2); max-width: 68ch; }
+/* A row without a state: its sentence takes the state's place and the rest of the line */
+.rows > div > .name + p { grid-column: 2 / -1; }
 
 /* Depth on demand: closed by default, the reader opens what they want */
 details { border-top: 1px solid var(--hair); }
@@ -246,7 +248,7 @@ footer p { max-width: none; margin: 0 0 .25rem; }
   ol.steps p { margin-top: .55rem; }
   main > section { margin-top: 3rem; }
   .rows > div { grid-template-columns: minmax(0, 1fr) auto; }
-  .rows > div > :nth-child(3) { grid-column: 1 / -1; }
+  .rows > div > :nth-child(3), .rows > div > .name + p { grid-column: 1 / -1; }
   ol.steps > li { padding-left: 2.6rem; }
   details > :not(summary), details > .plain { margin-left: 0; }
   .flow { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
