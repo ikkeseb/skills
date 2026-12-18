@@ -4,6 +4,12 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.69.1 — 2026-12-19
+
+html-showcase is user-invoked: it runs when the user types `/html-showcase`
+(Codex: `$html-showcase`), and the model no longer picks it on its own for a
+landing page. `html-brief` is now the one model-invoked skill.
+
 ## 0.69.0 — 2026-12-19
 
 agents-md-convert is removed: it had no recorded use, and most repositories

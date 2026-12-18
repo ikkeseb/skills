@@ -1,6 +1,6 @@
 ---
 name: html-showcase
-description: "Art-direct one self-contained HTML file that has to impress, with a fresh visual concept from its content: a launch, showcase, announcement or one-off landing page. Not for pages inside a site's codebase, documents made to be read such as plans, status or findings (html-brief), decks (html-slides) or web-app frontends."
+description: "Art-direct one self-contained HTML file that has to impress, with a fresh visual concept from its content: a launch, showcase, announcement or one-off landing page, invoked only by the user typing /html-showcase (Codex: $html-showcase). Not for pages inside a site's codebase, documents made to be read such as plans, status or findings (html-brief), decks (html-slides) or web-app frontends."
 ---
 
 # html-showcase
