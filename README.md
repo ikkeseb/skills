@@ -34,7 +34,6 @@ In Codex every skill except `html-brief` and `html-showcase` sets
 | **[history-audit](skills/history-audit)** | Mines the machine's agent-session history for the most common failure modes per model × harness, and proposes instruction lines one by one, each citing the run that earned it. | `/history-audit` |
 | **[excalidraw](skills/excalidraw)** | `.excalidraw` diagrams that explain something instead of just labeling boxes. | `/excalidraw` |
 | **[drawio](skills/drawio)** | Native `.drawio` XML that opens straight in app.diagrams.net. | `/drawio` |
-| **[agents-md-convert](skills/agents-md-convert)** | Audits, converts, or repairs repository instruction scopes so `AGENTS.md` is canonical and `CLAUDE.md` stays a one-line import adapter. | `/agents-md-convert` |
 | **[context-audit](skills/context-audit)** | Audits instruction reach and the document skeleton, proposing a leaner context structure without stranding mandatory rules. | `/context-audit` |
 | **[motion-design](skills/motion-design)** | Motion design pieces as a finished video (reels, promos, title sequences, logo stings, loops): one concept, one timeline driving picture and sound, scenes in the subject's own look, rendered frame-exact and checked for judder. | `/motion-design` |
 | **[repo-cosplay](skills/repo-cosplay)** | Operates as a named repository from a session rooted elsewhere, loading that repository's own contract and gates. Explicit ask required. | `/repo-cosplay` |
@@ -58,7 +57,7 @@ Add the repo as a marketplace, then install the plugin (ships every skill above)
 ### Codex CLI
 
 The same repo installs as a Codex plugin. It exposes only the Codex-supported
-skills, the ones carrying an `agents/openai.yaml`: `agents-md-convert`,
+skills, the ones carrying an `agents/openai.yaml`:
 `context-audit`, `drawio`, `excalidraw`, `handoff`, `history-audit`,
 `html-brief`, `lingo`, `pretty-pdf`, `html-slides`, `html-showcase`,
 `motion-design`, `repo-cosplay`.

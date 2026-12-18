@@ -1,6 +1,0 @@
-interface:
-  display_name: "AGENTS.md Convert"
-  short_description: "Audit or repair AGENTS.md ownership"
-  default_prompt: "Use $agents-md-convert to audit or repair this repository's instruction ownership."
-policy:
-  allow_implicit_invocation: false

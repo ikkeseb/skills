@@ -1,6 +1,6 @@
 ---
 name: context-audit
-description: "Audit how a project's instructions and context load across harnesses — CLAUDE.md, AGENTS.md, skills, nested files, hooks — and how its document skeleton routes each truth to one owner. Analysis only, ending in an honest worth-it verdict. Not for mechanical AGENTS.md conversion (agents-md-convert)."
+description: "Audit how a project's instructions and context load across harnesses — CLAUDE.md, AGENTS.md, skills, nested files, hooks — and how its document skeleton routes each truth to one owner. Analysis only, ending in an honest worth-it verdict."
 ---
 
 # Context Audit

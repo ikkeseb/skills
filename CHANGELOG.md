@@ -4,6 +4,12 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.69.0 — 2026-12-19
+
+agents-md-convert is removed: it had no recorded use, and most repositories
+it was made for already have the shape it converts to. context-audit's
+description no longer names it.
+
 ## 0.68.0 — 2026-12-19
 
 New skill, lingo: the user types `/lingo` (Codex: `$lingo`) and gets feedback
