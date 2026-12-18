@@ -4,6 +4,12 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.70.0 — 2026-12-19
+
+lingo leaves this repository: it moves to the maintainer's private setup,
+where a skill about the maintainer's own messages belongs. Installs lose
+`/lingo`.
+
 ## 0.69.1 — 2026-12-19
 
 html-showcase is user-invoked: it runs when the user types `/html-showcase`

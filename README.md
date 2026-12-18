@@ -26,7 +26,6 @@ In Codex every skill except `html-brief` sets
 | Skill | What it does | Claude Code |
 |---|---|---|
 | **[handoff](skills/handoff)** | Compacts the session into a paste-ready handoff (or, on request, a file and one start command), for switching sessions or briefing another agent: the user's open asks, what holds up, what rests on unchecked assumptions, what was tried and dropped, and next steps marked as the user's decisions or as advice, the next session owning the result. | `/handoff` |
-| **[lingo](skills/lingo)** | Shows the user how their own messages in the session read to an agent: at most three places where the wording left the agent guessing, each with a rewrite in the user's own voice. Leaves slang, typos and mixed languages alone. | `/lingo` |
 | **[pretty-pdf](skills/pretty-pdf)** | PDFs that look designed rather than auto-generated (HTML + CSS via weasyprint). | `/pretty-pdf` |
 | **[html-brief](skills/html-brief)** | Dark, self-contained HTML documents made to be read, with the point in a summary on the first screen: plans, status, findings, decisions, run sheets. | `/html-brief` |
 | **[html-slides](skills/html-slides)** | Presentations as one self-contained HTML file: bundled slide engine with keyboard-only navigation and pattern-bound motion, plus a build step that inlines assets. | `/html-slides` |
@@ -59,8 +58,8 @@ Add the repo as a marketplace, then install the plugin (ships every skill above)
 The same repo installs as a Codex plugin. It exposes only the Codex-supported
 skills, the ones carrying an `agents/openai.yaml`:
 `context-audit`, `drawio`, `excalidraw`, `handoff`, `history-audit`,
-`html-brief`, `lingo`, `pretty-pdf`, `html-slides`, `html-showcase`,
-`motion-design`, `repo-cosplay`.
+`html-brief`, `pretty-pdf`, `html-slides`, `html-showcase`, `motion-design`,
+`repo-cosplay`.
 `html-slides` and `html-showcase` need browser automation for their
 screenshot QA; without it they deliver with an honest unverified list.
 `html-brief`'s done check opens the page in a browser at two widths.
