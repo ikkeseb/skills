@@ -4,6 +4,17 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.67.0 — 2026-12-18
+
+handoff: one sentence now says what a handover carries: what holds up, what
+the approach rests on unchecked, and what was tried and dropped and why. Its
+order of work is advice, and the next session owns the result. The writer
+leaves out the route it would take starting over, since an untested idea
+anchors the reader. The opening note no longer asks the reader to ask first
+on every step the writer suggested: it continues what the user settled, says
+which route it takes and why for the rest, and asks where the choice is the
+user's. The file branch no longer names a particular shell.
+
 ## 0.66.1 — 2026-12-04
 
 html-brief: a row without a state no longer squeezes its sentence into the

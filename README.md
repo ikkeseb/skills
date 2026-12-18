@@ -25,7 +25,7 @@ In Codex every skill except `html-brief` and `html-showcase` sets
 
 | Skill | What it does | Claude Code |
 |---|---|---|
-| **[handoff](skills/handoff)** | Compacts the session into a paste-ready handoff (or, on request, a file and one start command), for switching sessions or briefing another agent: the user's open asks, the state, and a next step marked as settled or as the writer's suggestion. | `/handoff` |
+| **[handoff](skills/handoff)** | Compacts the session into a paste-ready handoff (or, on request, a file and one start command), for switching sessions or briefing another agent: the user's open asks, what holds up, what rests on unchecked assumptions, what was tried and dropped, and next steps marked as the user's decisions or as advice, the next session owning the result. | `/handoff` |
 | **[pretty-pdf](skills/pretty-pdf)** | PDFs that look designed rather than auto-generated (HTML + CSS via weasyprint). | `/pretty-pdf` |
 | **[html-brief](skills/html-brief)** | Dark, self-contained HTML documents made to be read, with the point in a summary on the first screen: plans, status, findings, decisions, run sheets. | `/html-brief` |
 | **[html-slides](skills/html-slides)** | Presentations as one self-contained HTML file: bundled slide engine with keyboard-only navigation and pattern-bound motion, plus a build step that inlines assets. | `/html-slides` |
