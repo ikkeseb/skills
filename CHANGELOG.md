@@ -4,6 +4,16 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.68.0 — 2026-12-19
+
+New skill, lingo: the user types `/lingo` (Codex: `$lingo`) and gets feedback
+on how their own messages in the session read to an agent. It names at most
+three places where the wording cost the agent something (an unclear order or
+question, a pointer with no anchor, mixed weight in one message, no word on
+what done looks like), each with what the agent did and a rewrite in the
+user's own casual voice. Slang, typos, mixed languages and rambling are left
+alone. Untested in a real session.
+
 ## 0.67.0 — 2026-12-18
 
 handoff: one sentence now says what a handover carries: what holds up, what

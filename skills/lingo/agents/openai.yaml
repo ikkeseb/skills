@@ -1,0 +1,6 @@
+interface:
+  display_name: "Lingo"
+  short_description: "Feedback on how your messages read to an agent"
+  default_prompt: "Use $lingo to show how my messages in this session read to you."
+policy:
+  allow_implicit_invocation: false
