@@ -69,7 +69,7 @@
     const w = ctx.measureText(str).width; ctx.restore(); return w;
   }
 
-  const registry = {};
+  const registry = Object.create(null);
   const R = window.REEL = {
     W, H, FPS, BPM, BEAT, BAR, BARS, DUR, C, SCENES, SEAMS, SCORE: ev,
     scene(id, fn) { registry[id] = fn; },
@@ -110,8 +110,8 @@
     setK(sc, t);
     target.save(); target.setTransform(1, 0, 0, 1, 0, 0); target.globalAlpha = 1; target.shadowBlur = 0;
     const fn = registry[sc.id];
-    if (fn) { try { fn(target, k); } catch (e) { k.bg(target); text(target, sc.id + ' threw: ' + e.message, 80, H / 2, { size: 36, color: '#ff4d4d' }); console.error(e); } }
-    else { k.bg(target); text(target, `${sc.id} · ${sc.name} (missing)`, W / 2, H / 2, { size: 64, align: 'center', color: '#888' }); }
+    try { fn(target, k); }
+    catch (e) { k.bg(target); text(target, sc.id + ' threw: ' + e.message, 80, H / 2, { size: 36, color: '#ff4d4d' }); console.error(e); }
     target.restore();
   }
 
@@ -234,6 +234,9 @@
 
   // ---------- boot: ?t=<s> renders one still, ?scene=<id> loops a scene, otherwise click to play ----------
   R.boot = async function (canvas) {
+    for (const { id } of SCENES) {
+      if (typeof registry[id] !== 'function') throw new Error(`scene not registered: ${id}`);
+    }
     canvas.width = W; canvas.height = H; ctx = canvas.getContext('2d');
     acc = new OffscreenCanvas(W, H); accCtx = acc.getContext('2d');
     sub = new OffscreenCanvas(W, H); subCtx = sub.getContext('2d');
@@ -247,7 +250,7 @@
     let ac = null, t0 = 0;
     const start = performance.now();
     function frame() {
-      const t = ac ? ac.currentTime - t0 : (performance.now() - start) / 1000;
+      const t = ac ? Math.max(0, ac.currentTime - t0) : (performance.now() - start) / 1000;
       renderAt(loopFrom + (t % loopLen));
       requestAnimationFrame(frame);
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, resolve, win32 as win32Path } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -806,6 +806,11 @@ function validateScene(scene) {
     }
     if (element.type === "image" && element.fileId && !scene.files?.[element.fileId]) {
       errors.push(`${element.id} references missing image file ${element.fileId}.`);
+    } else if (element.type === "image" && element.fileId) {
+      const url = scene.files[element.fileId].dataURL;
+      if (typeof url !== "string" || !/^data:image\/[^,]+,/i.test(url)) {
+        errors.push(`${element.id} needs an embedded image data URL.`);
+      }
     }
     if (element.type === "image" && !element.fileId) {
       errors.push(`${element.id} is an image without fileId.`);
@@ -1130,6 +1135,15 @@ Status vocabulary:
 `);
 }
 
+function protectSource(input, output) {
+  const dest = statSync(output, { throwIfNoEntry: false, bigint: true });
+  if (!dest) return;
+  const source = statSync(input, { bigint: true });
+  if (source.dev === dest.dev && source.ino === dest.ino) {
+    fail(`Refusing to overwrite the input file: ${output}`);
+  }
+}
+
 function main(args = process.argv.slice(2)) {
   const [command, inputArg, outputArg] = args;
   if (!command || command === "--help" || command === "-h") {
@@ -1142,6 +1156,7 @@ function main(args = process.argv.slice(2)) {
   if (command === "build") {
     const scene = compileScene(readJson(input));
     const output = resolve(outputArg ?? outputPath(input, ".excalidraw"));
+    protectSource(input, output);
     const result = validateScene(scene);
     if (result.errors.length) {
       reportValidation(output, result);
@@ -1158,29 +1173,28 @@ function main(args = process.argv.slice(2)) {
   reportValidation(input, validation);
   if (validation.errors.length) process.exit(1);
   if (command === "validate") process.exit(0);
+  if (command !== "preview" && command !== "check") fail(`Unknown command "${command}". Run with --help.`);
 
   const preview = renderSvg(scene);
   const svgPath =
     command === "preview"
       ? resolve(outputArg ?? outputPath(input, ".svg"))
       : outputPath(input, ".layout.svg");
+  protectSource(input, svgPath);
+  const layoutPngPath = resolve(outputArg ?? outputPath(input, ".layout.png"));
+  if (command === "check") protectSource(input, layoutPngPath);
   writeFileSync(svgPath, preview.svg, "utf8");
   console.log(`LAYOUT PREVIEW SVG: ${svgPath} (${Math.ceil(preview.width)}x${Math.ceil(preview.height)})`);
   if (command === "preview") process.exit(0);
 
-  if (command === "check") {
-    const layoutPngPath = resolve(outputArg ?? outputPath(input, ".layout.png"));
-    const layoutPng = pngFromSvg(svgPath, layoutPngPath, preview);
-    if (layoutPng.ok) {
-      console.warn(`LAYOUT PREVIEW PNG: ${layoutPngPath} (${layoutPng.width}x${layoutPng.height})`);
-    } else {
-      console.warn(`Layout PNG unavailable: ${layoutPng.reason}`);
-    }
-    console.warn("NATIVE VISUALLY UNVERIFIED: import the .excalidraw file into an official Excalidraw surface and inspect those pixels.");
-    process.exit(2);
+  const layoutPng = pngFromSvg(svgPath, layoutPngPath, preview);
+  if (layoutPng.ok) {
+    console.warn(`LAYOUT PREVIEW PNG: ${layoutPngPath} (${layoutPng.width}x${layoutPng.height})`);
+  } else {
+    console.warn(`Layout PNG unavailable: ${layoutPng.reason}`);
   }
-
-  fail(`Unknown command "${command}". Run with --help.`);
+  console.warn("NATIVE VISUALLY UNVERIFIED: import the .excalidraw file into an official Excalidraw surface and inspect those pixels.");
+  process.exit(2);
 }
 
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : null;

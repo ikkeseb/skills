@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, win32 as win32Path } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -69,6 +69,7 @@ function run(args, expectedStatus = 0, options = {}) {
     encoding: "utf8",
     env: options.env ? childEnv(options.env) : { ...process.env },
   });
+  assert.ifError(result.error);
   assert.equal(
     result.status,
     expectedStatus,
@@ -115,6 +116,17 @@ try {
   assert.match(readFileSync(svg, "utf8"), /<svg/);
 
   const checkPng = join(workspace, "check.png");
+  const original = readFileSync(native);
+  assert.doesNotMatch(run(["typo", native], 1), /LAYOUT PREVIEW SVG/);
+  const alias = join(workspace, "alias.svg");
+  linkSync(native, alias);
+  assert.match(run(["preview", native, native], 1), /overwrite/i);
+  assert.match(run(["preview", native, alias], 1), /overwrite/i);
+  assert.match(run(["build", defaultSpec, defaultSpec], 1), /overwrite/i);
+  assert.match(run(["check", native, native], 1, {
+    env: { EXCALIDRAW_BROWSER_PATH: process.execPath },
+  }), /overwrite/i);
+  assert.deepEqual(readFileSync(native), original);
   const checkOutput = run(["check", native, checkPng], 2, {
     env: {
       LOCALAPPDATA: join(workspace, "local-app-data"),
@@ -351,6 +363,14 @@ try {
   const missingImagePath = join(workspace, "missing-image.excalidraw");
   writeFileSync(missingImagePath, JSON.stringify(missingImage), "utf8");
   assert.match(run(["validate", missingImagePath], 1), /image without fileId/);
+  missingImage.elements.at(-1).fileId = "pic";
+  missingImage.files = { pic: { dataURL: "https://example.invalid/image.png" } };
+  writeFileSync(missingImagePath, JSON.stringify(missingImage));
+  assert.match(run(["preview", missingImagePath], 1), /embedded image/i);
+  missingImage.files.pic.dataURL = "data:image/png;base64,AAAA";
+  writeFileSync(missingImagePath, JSON.stringify(missingImage));
+  run(["preview", missingImagePath, svg]);
+  assert.match(readFileSync(svg, "utf8"), /href="data:image\/png;base64,AAAA"/);
 
   const crossing = structuredClone(scene);
   crossing.elements.push({

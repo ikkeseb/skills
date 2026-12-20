@@ -66,7 +66,7 @@ function findTagEnd(xml, start) {
   fail("unterminated XML tag");
 }
 
-function parseXml(xml) {
+export function parseXml(xml) {
   const document = { name: "#document", attrs: {}, children: [] };
   const stack = [document];
   let cursor = 0;

@@ -4,6 +4,20 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.70.1 — 2026-12-20
+
+- history-audit masks nested assignments and paths before shortening them.
+  Tool failures count once against the calling model when IDs are available.
+  Extracts retain user text after command output and respect tiny message caps.
+- excalidraw protects source files from accidental overwrites, rejects
+  non-embedded image URLs and skips preview writes for unknown commands.
+- drawio keeps page indices aligned across unnamed pages and XML quote
+  styles, and wraps a standalone model without nesting its XML declaration.
+- motion-design starts playback at frame zero during audio setup and stops
+  loading if a scene script fails to register its scene.
+- html-slides catches unresolved image names with lowercase letters or
+  hyphens before replacing a deck.
+
 ## 0.70.0 — 2026-12-19
 
 lingo leaves this repository: it moves to the maintainer's private setup,

@@ -9,7 +9,12 @@ import { spawnSync } from 'node:child_process';
 const root = mkdtempSync(join(tmpdir(), 'drawio-render-test-'));
 try {
   const renderer = join(root, 'render-drawio.mjs');
-  copyFileSync(new URL('./render-drawio.mjs', import.meta.url), renderer);
+  function copyRenderer(target) {
+    for (const name of ['render-drawio.mjs', 'validate-drawio.mjs']) {
+      copyFileSync(new URL(name, import.meta.url), join(dirname(target), name));
+    }
+  }
+  copyRenderer(renderer);
   const writeStub = (moduleDir) => {
   mkdirSync(moduleDir, { recursive: true });
   writeFileSync(join(moduleDir, 'index.js'), `
@@ -20,7 +25,11 @@ try {
         let index;
         return {
           on() {},
-          async setContent(html) { index = JSON.parse(html.match(/data-mxgraph='([^']*)'/)[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&')).page; },
+          async setContent(html) {
+            const cfg = JSON.parse(html.match(/data-mxgraph='([^']*)'/)[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+            if (process.env.EXPECT_XML) require('node:assert/strict').equal(cfg.xml, process.env.EXPECT_XML);
+            index = cfg.page;
+          },
           async waitForSelector() {}, async waitForTimeout() {},
           locator() { return { first() { return { async screenshot({ path }) {
             appendFileSync(process.env.RENDER_LOG, JSON.stringify({ index, path }) + '\\n');
@@ -45,17 +54,20 @@ try {
 
   let runNumber = 0;
   function render(names, filter) {
+    return renderXml(`<mxfile>${names.map(name => `<diagram name="${name}"><mxGraphModel/></diagram>`).join('')}</mxfile>`, filter);
+  }
+  function renderXml(xml, filter, expectedXml = xml) {
     const runDir = join(root, String(runNumber++));
     mkdirSync(runDir);
     const file = join(runDir, 'input.drawio');
     const out = join(runDir, 'out');
     const log = join(runDir, 'screenshots.jsonl');
-    writeFileSync(file, `<mxfile>${names.map(name => `<diagram name="${name}"><mxGraphModel/></diagram>`).join('')}</mxfile>`);
+    writeFileSync(file, xml);
     const args = ['--import', preload, renderer, file, '--out', out];
     if (filter) args.push('--pages', filter);
     const result = spawnSync(process.execPath, args, {
       encoding: 'utf8', timeout: 10000,
-      env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '', PLAYWRIGHT_BROWSERS_PATH: '0', RENDER_LOG: log },
+      env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '', PLAYWRIGHT_BROWSERS_PATH: '0', RENDER_LOG: log, EXPECT_XML: expectedXml },
     });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
@@ -66,6 +78,18 @@ try {
     return captures.map(c => ({ index: c.index, name: basename(c.path) }));
   }
 
+  const mixed = `<mxfile>
+    <diagram id="a" name = 'First'><mxGraphModel/></diagram>
+    <diagram id="b"><mxGraphModel/></diagram>
+    <!-- <diagram name="old"/> -->
+    <diagram id="c" name="Last"><mxGraphModel/></diagram>
+  </mxfile>`;
+  assert.deepEqual(renderXml(mixed, 'Last'), [{ index: 2, name: 'Last.png' }]);
+  assert.deepEqual(renderXml(mixed), [
+    { index: 0, name: 'First.png' }, { index: 1, name: 'Page-2.png' }, { index: 2, name: 'Last.png' },
+  ]);
+  const wrapped = '<mxfile><diagram name="Page-1"><mxGraphModel/></diagram></mxfile>';
+  assert.deepEqual(renderXml('<?xml version="1.0"?><mxGraphModel/>', '', wrapped), [{ index: 0, name: 'Page-1.png' }]);
   const collision = render(['A/B', 'A?B']);
   assert.deepEqual(collision, [{ index: 0, name: 'A_B.png' }, { index: 1, name: 'A_B-2.png' }]);
   assert.deepEqual(render(['Architecture', 'Flow-2.v1', 'A B']), [
@@ -123,7 +147,7 @@ try {
       const { npmRoot, expect } = build(global, store, dir) ?? {};
       const copy = join(dir, 'bin', 'render-drawio.mjs');
       mkdirSync(dirname(copy));
-      copyFileSync(renderer, copy);
+      copyRenderer(copy);
       const stub = join(dir, 'preload.mjs');
       // pnpm reports the fake global root; npm reports its own root, or behaves as missing with a
       // shell-style error on stderr.

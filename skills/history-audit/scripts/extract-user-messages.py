@@ -69,6 +69,8 @@ CMD_ARGS = re.compile(r"<command-args>([\s\S]*?)</command-args>")
 def cap(text, n):
     if n <= 0 or len(text) <= n:
         return text
+    if n < 5:
+        return text[:n]
     head, tail = text[: int(n * 0.7)], text[-int(n * 0.2):]
     return f"{head}\n[...{len(text) - len(head) - len(tail)} chars cut...]\n{tail}"
 
@@ -121,7 +123,8 @@ def user_text(message):
     s = content.strip()
     if s.startswith("[Request interrupted by user"):
         return ("interrupt", "[interrupted]")
-    name = CMD_NAME.search(s)
+    s = WRAPPER.sub("", s).strip()
+    name = CMD_NAME.match(s)
     if name:
         args = CMD_ARGS.search(s)
         arg_text = args.group(1).strip() if args else ""
@@ -130,7 +133,6 @@ def user_text(message):
         return None
     if "This session is being continued from a previous conversation" in s[:300]:
         return None
-    s = WRAPPER.sub("", s).strip()
     return ("text", s) if s else None
 
 

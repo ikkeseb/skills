@@ -31,6 +31,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync, mkdirSync, realpathSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
+import { parseXml } from './validate-drawio.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -126,16 +127,27 @@ if (/<diagram[^>]*>[A-Za-z0-9+/=\s]{40,}<\/diagram>/.test(xml)) {
     '(File > Properties > Compressed off) or export via draw.io Desktop.');
   process.exit(1);
 }
-let pageNames = [...xml.matchAll(/<diagram[^>]*\bname="([^"]*)"/g)].map(m => m[1]);
-if (!pageNames.length) {
-  if (/<mxGraphModel[\s>]/.test(xml)) {
-    // Raw single-page mxGraphModel — wrap it so the viewer sees one page.
-    xml = `<mxfile><diagram name="Page-1">${xml}</diagram></mxfile>`;
-    pageNames = ['Page-1'];
-  } else {
-    console.error('ERROR: no <diagram> pages or <mxGraphModel> found in ' + file);
-    process.exit(1);
-  }
+let root;
+try {
+  // Ignore non-element content for indexing only. Send the original to the viewer.
+  root = parseXml(xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, ''));
+} catch (error) {
+  console.error('ERROR: ' + error.message);
+  process.exit(1);
+}
+// Viewer indices count every diagram, including pages without a name.
+let pageNames;
+if (root.name === 'mxGraphModel') {
+  const model = xml.replace(/^\s*<\?xml\s[\s\S]*?\?>/, '');
+  xml = `<mxfile><diagram name="Page-1">${model}</diagram></mxfile>`;
+  pageNames = ['Page-1'];
+} else if (root.name === 'mxfile') {
+  pageNames = root.children.filter(child => child.name === 'diagram')
+    .map((page, index) => page.attrs.name || `Page-${index + 1}`);
+}
+if (!pageNames?.length) {
+  console.error('ERROR: no <diagram> pages or <mxGraphModel> found in ' + file);
+  process.exit(1);
 }
 // Allocate against every page before filtering so partial exports keep their names.
 // Reserve original stems first: a generated suffix must not steal another page's name.

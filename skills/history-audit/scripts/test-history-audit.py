@@ -8,6 +8,7 @@ runs the scanners against an isolated HOME.
 import datetime as dt
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,14 @@ leaks = {
     "slack app": ("xapp-1-A0123456789-abcdef", "A0123456789-abcdef"),
     "jwt": (f"token {JWT}", "dozjgNryP4J3jVmNHl0w5N"),
     "json password": ('"password": "lowercase-password!"', "lowercase-password!"),
+    "nested JSON": ('{"config":{"password":"nested value"}}', "nested value"),
+    "credential object": ('{"token": {"password": "nested value"}}', "nested value"),
+    "credential array": ('{"token": ["first", "later value"]}', "later value"),
+    "credential flag before option": ("tool --no-password --password samplevalue", "samplevalue"),
+    "option after flag": ("tool -v --password 'sample value'", "sample value"),
+    "query after parameter": ("?page=1&api_key=samplevalue", "samplevalue"),
+    "assignment inside option": ("--config=DB_PASSWORD=samplevalue", "samplevalue"),
+    "short token in JSON": ('{"token":"sample"}', "sample"),
     "json escaped quote": ('"password": "first\\"remaining-secret!"', "remaining-secret"),
     "quoted spaces": ('password="secret with spaces"', "secret with spaces"),
     "env letters only": ("API_KEY=abcdefghijklmnopqrstuv", "abcdefghijklmnopqrstuv"),
@@ -74,6 +83,16 @@ for p in prose:
     check(f"redact keeps prose: {p[:40]}", redact(p) == p, redact(p))
 
 # --- fixtures --------------------------------------------------------------
+extractor = runpy.run_path(os.path.join(HERE, "extract-user-messages.py"))
+user_text = extractor["user_text"]
+wrapped = "<local-command-stdout>discard this</local-command-stdout>"
+check("command output alone is ignored", user_text({"content": wrapped}) is None)
+check("keep text following command output",
+      user_text({"content": wrapped + "\ncheck the tests"}) == ("text", "check the tests"))
+quoted = "What does <command-name>/foo</command-name> mean?"
+check("command markup in prose stays prose", user_text({"content": quoted}) == ("text", quoted))
+check("tiny message cap cannot duplicate the input", extractor["cap"]("eightxxx", 3) == "eig")
+
 now = dt.datetime.now(dt.timezone.utc)
 tmp = tempfile.mkdtemp(prefix="ha-test-")
 home = os.path.join(tmp, "home")
@@ -259,6 +278,31 @@ check("prefix ownership does not follow --claude-dir order", own(idx) == own(idx
 
 # --- friction-scan ---------------------------------------------------------
 old = now - dt.timedelta(days=3)
+masked_project = os.path.join(root1, "projects", "-work-sk-proj-CANARY1234")
+os.makedirs(masked_project)
+failed = u("result", "b", T(3), [{"type": "tool_result", "tool_use_id": "tu-a",
+                                 "is_error": True, "content": "Exit code 23"}])
+write(os.path.join(masked_project, TOKEN + ".jsonl"), [
+    asst("a", None, T(1), "", model="caller", tool="Edit"),
+    asst("b", "a", T(2), "", model="later", tool="Read"),
+    failed, failed,
+])
+output = {"timestamp": T(4), "type": "response_item", "payload": {
+    "type": "function_call_output", "call_id": "x", "output": "Script failed\nfailure"}}
+write(os.path.join(codex_dir, "rollout-" + TOKEN + ".jsonl"), [
+    {"timestamp": T(0), "type": "turn_context", "payload": {"model": "caller"}},
+    {"timestamp": T(1), "type": "response_item", "payload": {"type": "function_call", "call_id": "x"}},
+    {"timestamp": T(2), "type": "turn_context", "payload": {"model": "later"}},
+    {"timestamp": T(3), "type": "response_item", "payload": {"type": "function_call", "call_id": "y"}},
+    output, output,
+    {"timestamp": T(5), "type": "response_item", "payload": {
+        "type": "function_call_output", "call_id": "outside", "output": "Script failed\norphan"}},
+    {"timestamp": T(6), "type": "turn_context", "payload": {"model": "anonymous"}},
+    {"timestamp": T(7), "type": "response_item", "payload": {"type": "custom_tool_call"}},
+    {"timestamp": T(8), "type": "response_item", "payload": {"type": "custom_tool_call_output", "output": "ok"}},
+    {"timestamp": T(9), "type": "response_item", "payload": {
+        "type": "custom_tool_call_output", "output": "Script failed\nextra"}},
+])
 write(os.path.join(codex_dir, "rollout-2026-10-01T00-00-00-x.jsonl"), [
     {"timestamp": iso(old), "type": "session_meta", "payload": {"cwd": "/work/cx", "source": {"subagent": "x"}}},
     {"timestamp": iso(old), "type": "turn_context", "payload": {"model": "gpt-test"}},
@@ -271,6 +315,14 @@ write(os.path.join(codex_dir, "rollout-2026-10-01T00-00-00-x.jsonl"), [
 fs = [sys.executable, os.path.join(HERE, "friction-scan.py"), "--days", "2", "--claude-dir", root1]
 r = subprocess.run(fs, capture_output=True, text=True, env=dict(os.environ, HOME=home))
 check("friction-scan runs on odd input", r.returncode == 0, r.stderr[-400:])
+for harness in ("claude-code:claude", "codex"):
+    check(f"{harness}: count a repeated failure once against the calling model",
+          f"| {harness} | main | caller | 1 | 1 | 1 | 100.0 |" in r.stdout
+          and f"| {harness} | main | later | 1 | 1 | 0 | 0.0 |" in r.stdout)
+check("friction-scan skips failures without an in-window call", "codex-fail:orphan" not in r.stdout)
+check("an ID-less success consumes its call", "| codex | main | anonymous | 1 | 1 | 0 | 0.0 |" in r.stdout)
+check("friction-scan masks paths before shortening examples",
+      "CANARY1234" not in r.stdout and TOKEN[:16] not in r.stdout)
 check("friction-scan counts a nested subagent file as subagent", "| subagent |" in r.stdout, r.stdout[:600])
 check("friction-scan masks bearer values", "abcdefghijklmnopqrstuvwxyz" not in r.stdout)
 check("friction-scan masks a key body before choosing lines", "MIIBshortbodyXYZ" not in r.stdout)

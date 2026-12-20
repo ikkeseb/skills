@@ -52,7 +52,7 @@ for token, path in IMAGES.items():
         raise SystemExit(f"unsupported image type for {token}: {path.suffix}")
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
     html = html.replace(token, f"data:{mime};base64,{b64}")
-leftover = sorted(set(re.findall(r"__IMG_[A-Z0-9_]+__", html)))
+leftover = sorted(set(re.findall(r"__IMG_[A-Za-z0-9_-]+__", html)))
 if leftover:
     raise SystemExit(f"unresolved image tokens in template: {', '.join(leftover)}")
 OUT.write_text(html, encoding="utf-8")

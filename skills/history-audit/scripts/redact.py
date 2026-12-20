@@ -45,9 +45,12 @@ _KEYED = {"api", "access", "private", "secret", "client"}  # ...followed by "key
 _QVAL = r"\"(?:[^\"\\]|\\.){0,4000}\"|'(?:[^'\\]|\\.){0,4000}'"
 _UNQ = r"\"\S*|'\S*|[^\s\"',;]+"  # an unbalanced quote still masks its first word
 _IDENT = r"[A-Za-z0-9_.-]+"
-_JSON_ASSIGN = re.compile(r'"(' + _IDENT + r')"(\s*:\s*)(' + _QVAL + r"|[^\s,}\]]+)")
-_ENV_ASSIGN = re.compile(r"(?<![A-Za-z0-9_.-])(" + _IDENT + r")(=)(" + _QVAL + "|" + _UNQ + ")")
-_CLI_ASSIGN = re.compile(r"(?<![A-Za-z0-9_-])(--?" + _IDENT + r")([ \t]+)(" + _QVAL + "|" + _UNQ + ")")
+_JSON_KEY = re.compile(r'"(' + _IDENT + r')"\s*:\s*')
+_JSON_VALUE = re.compile(_QVAL + r"|[^\s,}\]]+")
+_DECODER = json.JSONDecoder()
+_ENV_KEY = re.compile(r"(?<![A-Za-z0-9_.-])(" + _IDENT + r")=")
+_CLI_KEY = re.compile(r"(?<![A-Za-z0-9_-])(--?" + _IDENT + r")[ \t]+")
+_ARG_VALUE = re.compile(_QVAL + "|" + _UNQ)
 _LINE_ASSIGN = re.compile(r"(?m)^(\s*(?:export\s+)?)(" + _IDENT + r")(\s*[:=][ \t]*)(" + _QVAL + r"|\S+)")
 
 
@@ -72,14 +75,35 @@ def _looks_secret(value):
     return bool(re.search(r"[\d!@#$%^&*+/=_.-]", v)) or len(v) >= 16
 
 
-def _mask_assign(m, key_group, value_group, strong_only_line=False):
-    key = m.group(key_group)
+def _mask_assignments(text, keys, values):
+    # A flag or container key can precede another assignment. Only consume
+    # a value once we know its key names a credential.
+    parts, start = [], 0
+    for key in keys.finditer(text):
+        # A boolean flag can consume the next option's name, but its value
+        # still starts after the previous mask.
+        if key.end() <= start or not _names_credential(key.group(1)):
+            continue
+        value = values.match(text, key.end())
+        if value:
+            end = value.end()
+            if keys is _JSON_KEY and text[key.end()] in '[{"':
+                try:
+                    _, end = _DECODER.raw_decode(text, key.end())
+                except (ValueError, RecursionError):
+                    pass  # Keep the lexical mask for incomplete transcript fragments.
+            parts.extend((text[start:key.end()], "<masked>"))
+            start = end
+    return "".join(parts) + text[start:]
+
+
+def _mask_line(m):
+    key = m.group(2)
     if not _names_credential(key):
         return m.group(0)
-    if strong_only_line and _components(key)[-1] not in (_STRONG - {"token"}) \
-            and not _looks_secret(m.group(value_group)):
+    if _components(key)[-1] not in (_STRONG - {"token"}) and not _looks_secret(m.group(4)):
         return m.group(0)
-    start = m.start(value_group) - m.start(0)
+    start = m.start(4) - m.start(0)
     return m.group(0)[:start] + "<masked>"
 
 
@@ -88,10 +112,10 @@ def redact(text):
         return text
     text = _SHAPES.sub("<masked>", text)
     text = _AUTH.sub(lambda m: m.group(1) + "<masked>", text)
-    text = _JSON_ASSIGN.sub(lambda m: _mask_assign(m, 1, 3), text)
-    text = _ENV_ASSIGN.sub(lambda m: _mask_assign(m, 1, 3), text)
-    text = _CLI_ASSIGN.sub(lambda m: _mask_assign(m, 1, 3), text)
-    text = _LINE_ASSIGN.sub(lambda m: _mask_assign(m, 2, 4, strong_only_line=True), text)
+    text = _mask_assignments(text, _JSON_KEY, _JSON_VALUE)
+    text = _mask_assignments(text, _ENV_KEY, _ARG_VALUE)
+    text = _mask_assignments(text, _CLI_KEY, _ARG_VALUE)
+    text = _LINE_ASSIGN.sub(_mask_line, text)
     return text
 
 

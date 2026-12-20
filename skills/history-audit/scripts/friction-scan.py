@@ -127,6 +127,34 @@ def claude_dirs(given):
     return [tuple(x) for x in out]
 
 
+class Calls:
+    """Pair in-window calls and results within one transcript. Match ID-less records in order."""
+
+    def __init__(self, stats, path):
+        self.stats, self.path = stats, path
+        self.by_id = {}
+        self.anonymous = collections.deque()
+
+    def add(self, ref, row, tool=None):
+        if isinstance(ref, str) and ref:
+            if ref in self.by_id:
+                return
+            self.by_id[ref] = (row, tool)
+        else:
+            self.anonymous.append((row, tool))
+        self.stats["parsed"][row[0]].add(self.path)
+        self.stats["calls"][row] += 1
+        self.stats["sessions"][row].add(self.path)
+
+    def finish(self, ref):
+        if isinstance(ref, str) and ref:
+            call = self.by_id.get(ref)
+            if call:
+                self.by_id[ref] = None  # retain the ID to ignore replayed calls and results
+            return call
+        return self.anonymous.popleft() if self.anonymous else None
+
+
 def scan_cc(harness, config_dir, cutoff, stats, exclude):
     """(files on disk, files scanned after --exclude), or None when no transcript exists."""
     root = os.path.join(config_dir, "projects")
@@ -139,9 +167,9 @@ def scan_cc(harness, config_dir, cutoff, stats, exclude):
         base = os.path.basename(path)
         sub = base.startswith("agent-") or f"{os.sep}subagents{os.sep}" in path
         lane = "subagent" if sub else "main"
-        project = os.path.relpath(path, root).split(os.sep)[0].split("-")[-1] or "?"
+        project = redact(os.path.relpath(path, root).split(os.sep)[0]).split("-")[-1] or "?"
         model = "?"
-        tool_by_id = {}
+        calls = Calls(stats, path)
         with open(path, encoding="utf-8", errors="ignore") as fh:
             for line in fh:
                 if '"tool_use"' not in line and '"tool_result"' not in line:
@@ -165,29 +193,28 @@ def scan_cc(harness, config_dir, cutoff, stats, exclude):
                     if not isinstance(b, dict):
                         continue
                     if b.get("type") == "tool_use":
-                        stats["parsed"][harness].add(path)
                         tid, name = b.get("id"), b.get("name")
                         if not isinstance(name, str):
                             stats["rejected"]["tool name"] += 1
                             name = "?"
-                        if isinstance(tid, str):
-                            tool_by_id[tid] = name
-                        else:
+                        if not isinstance(tid, str):
                             stats["rejected"]["tool id"] += 1
-                        stats["calls"][(harness, lane, model)] += 1
-                        stats["sessions"][(harness, lane, model)].add(path)
-                    elif b.get("type") == "tool_result" and b.get("is_error"):
-                        text = tool_result_text(b)
+                        calls.add(tid, (harness, lane, model), name)
+                    elif b.get("type") == "tool_result":
                         ref = b.get("tool_use_id")
                         if not isinstance(ref, str):
                             stats["rejected"]["tool_use_id"] += 1
-                        tool = tool_by_id.get(ref, "?") if isinstance(ref, str) else "?"
+                        call = calls.finish(ref)
+                        if not call or not b.get("is_error"):
+                            continue
+                        row, tool = call
+                        text = tool_result_text(b)
                         key = bucket_cc(text)
-                        stats["errors"][key][(harness, lane, model)] += 1
+                        stats["errors"][key][row] += 1
                         stats["tools"][key][tool] += 1
                         ex = stats["examples"][key]
                         if len(ex) < 50:
-                            ex.append((ts[:16], project, lane, base[:20], context_line(text)))
+                            ex.append((ts[:16], project, lane, redact(base)[:20], context_line(text)))
     return (len(on_disk), len(files))
 
 
@@ -203,6 +230,7 @@ def scan_codex(cutoff, stats):
     for path in files:
         base = os.path.basename(path)
         lane, model, project = "main", "?", "?"
+        calls = Calls(stats, path)
         with open(path, encoding="utf-8", errors="ignore") as fh:
             for line in fh:
                 try:
@@ -220,16 +248,18 @@ def scan_codex(cutoff, stats):
                     src = p.get("source")
                     if isinstance(src, dict) and src.get("subagent"):
                         lane = "subagent"
-                    project = os.path.basename(p["cwd"]) if isinstance(p.get("cwd"), str) else "?"
+                    project = os.path.basename(redact(p["cwd"])) if isinstance(p.get("cwd"), str) else "?"
                 elif t == "turn_context":
                     model = p["model"] if isinstance(p.get("model"), str) else model
                 elif not in_window:
                     continue
                 elif t == "response_item" and p.get("type") in ("function_call", "custom_tool_call"):
-                    stats["parsed"]["codex"].add(path)
-                    stats["calls"][("codex", lane, model)] += 1
-                    stats["sessions"][("codex", lane, model)].add(path)
+                    calls.add(p.get("call_id"), ("codex", lane, model))
                 elif t == "response_item" and p.get("type") in ("function_call_output", "custom_tool_call_output"):
+                    call = calls.finish(p.get("call_id"))
+                    if not call:
+                        continue
+                    row, _ = call
                     o = p.get("output")
                     text = o if isinstance(o, str) else "".join(
                         x["text"] for x in (o if isinstance(o, list) else [])
@@ -240,10 +270,10 @@ def scan_codex(cutoff, stats):
                     lines = [l.strip() for l in redact(text).split("\n") if l.strip()]
                     detail = next((l for l in lines[1:] if not l.startswith(NOISE)), "")
                     key = "codex-fail:" + detail[:60]
-                    stats["errors"][key][("codex", lane, model)] += 1
+                    stats["errors"][key][row] += 1
                     ex = stats["examples"][key]
                     if len(ex) < 50:
-                        ex.append((day, project, lane, base[8:27], detail[:110]))
+                        ex.append((day, project, row[1], redact(base)[8:27], detail[:110]))
     return len(files)
 
 

@@ -29,6 +29,7 @@ canvas { position: absolute; inset: 0; margin: auto; width: 100vw; height: 56.25
     const music = q.get('music') || 'a';
     await load(`music/${music}.js`);
     if (!REEL.music) throw new Error(`music/${music}.js loaded but did not set REEL.music`);
+    await REEL.boot(document.getElementById('c'));
   } catch (e) {
     console.error('boot stopped: ' + e.message);
     const c = document.getElementById('c'), x = c.getContext('2d');
@@ -38,7 +39,6 @@ canvas { position: absolute; inset: 0; margin: auto; width: 100vw; height: 56.25
     document.getElementById('hint').style.display = 'none';
     return;
   }
-  REEL.boot(document.getElementById('c'));
 })();
 </script>
 </body>
