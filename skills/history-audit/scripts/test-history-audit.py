@@ -182,9 +182,13 @@ write(os.path.join(proj1, "sessA", "subagents", "agent-new.jsonl"), [
         {"type": "tool_result", "tool_use_id": {"dict": "ref"}, "is_error": True, "content": "Exit code 2"}]}},
 ])
 # E: explicit null-parent re-send at the root
-write(os.path.join(proj1, "sessE.jsonl"), [
+sessE = [
     u("e1", None, T(30), "root ask, first wording"), u("e2", None, T(31), "root ask, re-sent"),
-    asst("ea", "e2", T(32), "ok"), u("e3", "ea", T(33), "follow-up")])
+    asst("ea", "e2", T(32), "ok"), u("e3", "ea", T(33), "follow-up")]
+write(os.path.join(proj1, "sessE.jsonl"), sessE)
+# Both branches replace e1. The same follow-up text with a new UUID is a real repeat.
+write(os.path.join(proj1, "sessL.jsonl"), sessE[:1] + [
+    u("l2", None, T(34), "alternate wording"), u("l3", "l2", T(35), "follow-up")])
 # F: the same record written twice must not supersede itself or vanish
 write(os.path.join(proj1, "sessF.jsonl"), [
     u("f1", None, T(40), "f first"), asst("fa", "f1", T(41), "ok"),
@@ -238,16 +242,18 @@ check("legacy agent file excluded", "agent-legacy" not in by_sid and idx["exclud
 check("ineligible C excluded", "sessC" not in by_sid)
 check("message plus its re-send only (H) excluded", "sessH" not in by_sid, list(by_sid))
 A = by_sid.get("sessA", {})
-check("A keeps its prefix (C did not consume it)", A.get("fork_prefix_dropped") == 0, A)
-check("A user_msgs excludes the superseded message", A.get("user_msgs") == 5, A.get("user_msgs"))
-check("A counts one re-send and one superseded", A.get("resends") == 1 and A.get("superseded") == 1, A)
+check("A drops only the original kept by B", A.get("fork_prefix_dropped") == 1, A)
+check("A counts only its five effective turns", A.get("user_msgs") == 5, A.get("user_msgs"))
+check("A keeps the re-send", A.get("resends") == 1 and A.get("superseded") == 0, A)
 check("A counts the interrupt", A.get("interrupts") == 1, A)
 check("A keeps slash-command arguments", A.get("commands") == ["[/orchestrate do the thing]"], A.get("commands"))
 check("malformed records counted, overflow included", idx["malformed"].get("bad-timestamp", 0) >= 2
       and idx["malformed"].get("non-object-record", 0) >= 1 and idx["malformed"].get("non-object-message", 0) >= 1,
       idx["malformed"])
 B = by_sid.get("sessB", {})
-check("fork B keeps only its unique suffix", B.get("user_msgs") == 1 and B.get("fork_prefix_dropped") == 2, B)
+check("B keeps the original and its suffix", B.get("user_msgs") == 2 and B.get("fork_prefix_dropped") == 1, B)
+I = by_sid.get("sessI", {})
+check("I keeps only its suffix", I.get("user_msgs") == 1 and I.get("fork_prefix_dropped") == 2, I)
 E = by_sid.get("sessE", {})
 check("explicit null-parent re-send marked", E.get("resends") == 1 and E.get("superseded") == 1
       and E.get("user_msgs") == 2, E)
@@ -257,13 +263,22 @@ G = by_sid.get("sessG", {})
 check("no re-send across a compaction", G.get("superseded") == 0 and G.get("user_msgs") == 3, G)
 D = by_sid.get("sessD", {})
 check("window compares instants, not strings", D.get("user_msgs") == 2, D)
-textA = open(os.path.join(out, "extracts", A["file"]), encoding="utf-8").read() if A else ""
-check("A marks superseded and re-send", "USER SUPERSEDED: second ask, original wording" in textA
-      and "USER RESEND: second ask, rewound" in textA)
+
+
+def evidence(directory, session):
+    with open(os.path.join(directory, "extracts", session["file"]), encoding="utf-8") as f:
+        return f.read()
+
+
+textA = evidence(out, A)
+check("ineligible C leaves the first ask to A", "USER: first ask" in textA)
+textEL = evidence(out, E) + evidence(out, by_sid["sessL"])
+check("an original replaced everywhere stays superseded once",
+      textEL.count("root ask, first wording") == 1 and "USER SUPERSEDED: root ask, first wording" in textEL)
+check("distinct turns with identical wording survive", textEL.count("USER: follow-up") == 2)
 check("A keeps both uuid-less messages", "uuid-less one" in textA and "uuid-less two" in textA)
 check("extract masks a quoted Authorization header", "YTpiQUTH" not in textA)
 check("user text masked before the cap", TOKEN_TAIL not in textA and "ghp_ABCDEF" not in textA)
-check("agent tail masked before the cut", "(agent before: ..." in textA and TOKEN_TAIL[-20:] not in textA)
 everything = json.dumps(idx) + "".join(os.listdir(os.path.join(out, "extracts")))
 for f in os.listdir(os.path.join(out, "extracts")):
     everything += open(os.path.join(out, "extracts", f), encoding="utf-8").read()
@@ -275,6 +290,35 @@ _, r3 = extract(os.path.join(tmp, "out-rev"), [root3, root2, root1])
 idx_rev = json.load(open(os.path.join(tmp, "out-rev", "index.json"), encoding="utf-8"))
 own = lambda ix: sorted((s["config_dir"], s["session"], s["fork_prefix_dropped"]) for s in ix["sessions"])  # noqa: E731
 check("prefix ownership does not follow --claude-dir order", own(idx) == own(idx_rev), (own(idx), own(idx_rev)))
+
+
+def swap_branches():
+    a, b, spare = (os.path.join(proj1, name) for name in ("sessA.jsonl", "sessB.jsonl", "swap"))
+    os.rename(a, spare)
+    os.rename(b, a)
+    os.rename(spare, b)
+
+
+swapped = os.path.join(tmp, "out-swap")
+swap_branches()
+_, result = extract(swapped, [root1, root2, root3])
+swap_branches()  # Restore the original fixture for the friction scan.
+check("swapped extraction runs", result.returncode == 0, result.stderr[-400:])
+with open(os.path.join(swapped, "index.json"), encoding="utf-8") as f:
+    swapped_idx = {s["session"]: s for s in json.load(f)["sessions"]}
+for directory, sessions, edited, kept in ((out, by_sid, "sessA", "sessB"), (swapped, swapped_idx, "sessB", "sessA")):
+    branches = [sessions[sid] for sid in (edited, kept, "sessI")]
+    counts = [s["user_msgs"] for s in branches]
+    check(f"{edited} edited: eight effective turns", sum(counts) == 8, counts)
+    edit, original, fork = [evidence(directory, s) for s in branches]
+    check(f"{kept}: agent tail masked before the cut",
+          "(agent before: ..." in original and TOKEN_TAIL[-20:] not in original)
+    check(f"{edited} edited: original counted once on the retaining branch",
+          (edit + original + fork).count("second ask, original wording") == 1
+          and "USER: second ask, original wording" in original)
+    check(f"{edited} edited: each branch keeps its own turn",
+          "USER RESEND: second ask, rewound" in edit and "USER: unique fork correction" in original
+          and "USER: unique in I" in fork)
 
 # --- friction-scan ---------------------------------------------------------
 old = now - dt.timedelta(days=3)

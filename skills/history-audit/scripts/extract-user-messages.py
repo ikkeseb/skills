@@ -25,9 +25,9 @@ environment blocks, compaction summaries, and a record repeated with the
 same id. A re-send never reaches across a compaction. user_msgs counts
 typed messages and re-sends, not superseded ones. Sessions with at most one
 such message and no slash command are excluded as automated or trivial.
-Eligible sessions are ordered by first timestamp, then path; a message id
-already kept by an earlier session (a fork or branch prefix) is dropped, so
-a shared prefix counts once and a fork keeps its own suffix. Credential-
+For each shared message id, keep the first copy still in effect in any
+eligible session, or one superseded copy if all branches replaced it.
+Ties are resolved by first session timestamp, then path. Credential-
 shaped strings are masked in every written string, metadata and file names
 included, before any cut. Timestamps are compared as instants; one without
 an offset is read as UTC.
@@ -269,15 +269,20 @@ def main():
             s.update(label=label, path=path, pdir=pdir, sid=os.path.basename(path)[:-6])
             candidates.append(s)
     candidates.sort(key=lambda s: (s["stamps"][0], os.path.realpath(s["path"])))
-    seen_uuid, index = set(), []
+    # A rewind replaces a turn only on its own branch. Choose the copy
+    # before writing any session so a superseded copy cannot hide a live one.
+    by_uuid = {}
     for s in candidates:
-        kept = []
         for msg in s["msgs"]:
-            if msg["uuid"] and msg["uuid"] in seen_uuid:
+            uuid = msg["uuid"]
+            if not uuid:
                 continue
-            if msg["uuid"]:
-                seen_uuid.add(msg["uuid"])
-            kept.append(msg)
+            previous = by_uuid.get(uuid)
+            if previous is None or (previous["superseded"] and not msg["superseded"]):
+                by_uuid[uuid] = msg
+    index = []
+    for s in candidates:
+        kept = [m for m in s["msgs"] if not m["uuid"] or by_uuid[m["uuid"]] is m]
         dropped = len(s["msgs"]) - len(kept)
         if not kept:
             excluded["fork-duplicate-only"] += 1
