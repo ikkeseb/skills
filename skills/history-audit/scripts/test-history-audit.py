@@ -12,6 +12,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -83,6 +84,10 @@ prose = ["The secret: implementation details should stay local.",
          "<task-notification> about disk-usage-report, task-2026-12-25-report"]
 for p in prose:
     check(f"redact keeps prose: {p[:40]}", redact(p) == p, redact(p))
+
+started = time.monotonic()
+redact("ask-" * 25000)
+check("redact stays fast on repetitive text", time.monotonic() - started < 5)
 
 # --- fixtures --------------------------------------------------------------
 extractor = runpy.run_path(os.path.join(HERE, "extract-user-messages.py"))

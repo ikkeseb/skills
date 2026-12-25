@@ -18,10 +18,11 @@ tail.
 import json
 import re
 
-# "task-notification" and "disk-usage" contain "sk-" too. Glued to a letter or
-# digit, it stays readable only when all that follows is plain words and numbers.
-_WORD = r"(?:[A-Z]?[a-z]{1,15}|[A-Z]{1,15}|[0-9]{1,15})"
-_PLAIN = _WORD + r"?(?:[_-]+" + _WORD + r")*[_-]*(?![A-Za-z0-9_-])"
+# "task-notification" and "disk-usage-report" contain "sk-" too. Glued to a letter or
+# digit, it stays readable only when all that follows is a few plain words and
+# numbers. The bounds also keep the scan linear on long repetitive text.
+_WORD = r"(?:[A-Z]?[a-z]{1,15}|[A-Z]{1,15}|[0-9]{1,8})"
+_PLAIN = _WORD + r"?(?:[_-]{1,3}" + _WORD + r"){0,12}[_-]{0,3}(?![A-Za-z0-9_-])"
 _PREFIXED = (
     r"(?:(?<![A-Za-z0-9])sk-|sk-ant-|sk-(?!" + _PLAIN + r"))[A-Za-z0-9_-]{8,}"
     r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}"
