@@ -36,6 +36,7 @@ def iso(t, offset_h=0):
 JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
 leaks = {
     "openai": ("key sk-proj-abcdefghijklmnop1234", "abcdefghijklmnop1234"),
+    "openai after a literal escape": (r"line\nsk-abcdefghijklmnop1234", "abcdefghijklmnop1234"),
     "github": (TOKEN, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
     "slack app": ("xapp-1-A0123456789-abcdef", "A0123456789-abcdef"),
     "jwt": (f"token {JWT}", "dozjgNryP4J3jVmNHl0w5N"),
@@ -78,7 +79,8 @@ prose = ["The secret: implementation details should stay local.",
          '{"input_tokens": 1200, "output_tokens": 300, "tokenizer": "cl100k_base"}',
          "token_count = 4096 was the expected usage.",
          "Token: the parser produced the wrong node.",
-         "a basic understanding of the parser"]
+         "a basic understanding of the parser",
+         "<task-notification> about disk-usage-report, task-2026-12-25-report"]
 for p in prose:
     check(f"redact keeps prose: {p[:40]}", redact(p) == p, redact(p))
 

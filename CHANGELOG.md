@@ -4,6 +4,15 @@ One repository-wide release version, mirrored in `.claude-plugin/plugin.json`
 and `.codex-plugin/plugin.json`. Entries summarize what shipped; the git log
 carries the detail.
 
+## 0.70.2 — 2026-12-25
+
+- history-audit counts a message shared by several branches of a session
+  once, as a live message if any eligible branch still keeps it. Before, a
+  rewind on the oldest branch could hide it from the count.
+- history-audit no longer masks ordinary words that contain `sk-`, such as
+  `task-notification` and `disk-usage`. Key-shaped text is still masked, also
+  when it is glued to a word or a literal escape.
+
 ## 0.70.1 — 2026-12-20
 
 - history-audit masks nested assignments and paths before shortening them.

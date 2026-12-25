@@ -18,8 +18,12 @@ tail.
 import json
 import re
 
+# "task-notification" and "disk-usage" contain "sk-" too. Glued to a letter or
+# digit, it stays readable only when all that follows is plain words and numbers.
+_WORD = r"(?:[A-Z]?[a-z]{1,15}|[A-Z]{1,15}|[0-9]{1,15})"
+_PLAIN = _WORD + r"?(?:[_-]+" + _WORD + r")*[_-]*(?![A-Za-z0-9_-])"
 _PREFIXED = (
-    r"sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}"
+    r"(?:(?<![A-Za-z0-9])sk-|sk-ant-|sk-(?!" + _PLAIN + r"))[A-Za-z0-9_-]{8,}"
     r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}"
     r"|xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}"
     r"|AKIA[A-Z0-9]{12,}|ASIA[A-Z0-9]{12,}|AIza[0-9A-Za-z_-]{20,}|ya29\.[0-9A-Za-z_-]{20,}"
